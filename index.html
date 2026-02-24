@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OT Industrial Pipeline — Robust Architecture</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&family=Syne:wght@400;700;800&display=swap');
+
+  :root {
+    --bg: #0a0c10;
+    --surface: #111318;
+    --border: #1e2330;
+    --accent: #00e5ff;
+    --accent2: #ff6b35;
+    --accent3: #a8ff3e;
+    --accent4: #c77dff;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --win: #1a3a5c;
+    --win-border: #2196f3;
+    --linux: #1a3d1a;
+    --linux-border: #4caf50;
+    --s3: #2d1b00;
+    --s3-border: #ff9800;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  .noise {
+    position: fixed; inset: 0; opacity: 0.03;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 0;
+  }
+
+  .wrap { position: relative; z-index: 1; max-width: 1300px; margin: 0 auto; padding: 40px 24px; }
+
+  header { text-align: center; margin-bottom: 60px; }
+  header .label { font-size: 11px; letter-spacing: 4px; color: var(--accent); text-transform: uppercase; margin-bottom: 12px; }
+  header h1 { font-family: 'Syne', sans-serif; font-size: clamp(28px, 5vw, 52px); font-weight: 800; line-height: 1.1;
+    background: linear-gradient(135deg, #fff 0%, var(--accent) 50%, var(--accent4) 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  header p { color: var(--muted); margin-top: 12px; font-size: 13px; max-width: 700px; margin-left: auto; margin-right: auto; line-height: 1.7; }
+
+  /* SINGLE LINE PIPELINE */
+  .pipeline-line {
+    display: flex; align-items: center; gap: 0;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px; padding: 24px 20px; margin-bottom: 48px;
+    overflow-x: auto; position: relative;
+  }
+  .pipeline-line::before {
+    content: 'SINGLE-LINE FLOW';
+    position: absolute; top: -11px; left: 24px;
+    background: var(--bg); color: var(--accent);
+    font-size: 10px; letter-spacing: 3px; padding: 0 8px;
+  }
+
+  .pl-node {
+    display: flex; flex-direction: column; align-items: center;
+    min-width: 90px; gap: 6px; flex-shrink: 0;
+  }
+  .pl-node .icon {
+    width: 44px; height: 44px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; border: 1.5px solid;
+  }
+  .pl-node .lbl { font-size: 9px; text-align: center; color: var(--muted); letter-spacing: 0.5px; line-height: 1.4; }
+  .pl-node .sub { font-size: 8px; color: #334; background: #0a0c10; padding: 1px 4px; border-radius: 3px; }
+
+  .pl-arrow {
+    flex: 1; min-width: 24px; height: 2px;
+    background: linear-gradient(90deg, var(--accent), var(--accent4));
+    position: relative; flex-shrink: 0;
+  }
+  .pl-arrow::after {
+    content: '▶'; position: absolute; right: -6px; top: -8px;
+    color: var(--accent4); font-size: 10px;
+  }
+  .pl-arrow .proto {
+    position: absolute; top: -18px; left: 50%; transform: translateX(-50%);
+    font-size: 8px; color: var(--accent3); white-space: nowrap; letter-spacing: 0.5px;
+  }
+
+  /* PHASE CARDS */
+  .phases { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; margin-bottom: 48px; }
+
+  .phase {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; overflow: hidden;
+    transition: transform 0.2s, border-color 0.2s;
+    animation: fadeUp 0.5s ease both;
+  }
+  .phase:hover { transform: translateY(-3px); }
+  @keyframes fadeUp { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:translateY(0); } }
+  .phase:nth-child(1) { animation-delay: 0.1s; }
+  .phase:nth-child(2) { animation-delay: 0.2s; }
+  .phase:nth-child(3) { animation-delay: 0.3s; }
+  .phase:nth-child(4) { animation-delay: 0.4s; }
+
+  .phase-header {
+    padding: 16px 20px 12px;
+    display: flex; align-items: center; gap: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .phase-num {
+    width: 32px; height: 32px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Syne', sans-serif; font-weight: 800; font-size: 14px;
+    flex-shrink: 0;
+  }
+  .phase-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 14px; }
+  .phase-sub { font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+  .phase-body { padding: 16px 20px; }
+  .step {
+    display: flex; gap: 10px; margin-bottom: 10px;
+    font-size: 11px; line-height: 1.6; color: #94a3b8;
+  }
+  .step-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    margin-top: 6px; flex-shrink: 0;
+  }
+  .step strong { color: var(--text); display: block; font-size: 11px; }
+  .tag {
+    display: inline-block; padding: 1px 6px; border-radius: 4px;
+    font-size: 9px; letter-spacing: 0.5px; margin-top: 3px;
+    font-weight: 600;
+  }
+
+  /* P1 — blue */
+  .p1 .phase-header { background: rgba(33,150,243,0.08); }
+  .p1 .phase-num { background: rgba(33,150,243,0.2); color: #2196f3; }
+  .p1 { border-color: rgba(33,150,243,0.3); }
+  .p1:hover { border-color: #2196f3; }
+  .p1 .step-dot { background: #2196f3; }
+  .p1 .tag { background: rgba(33,150,243,0.15); color: #2196f3; }
+
+  /* P2 — orange */
+  .p2 .phase-header { background: rgba(255,107,53,0.08); }
+  .p2 .phase-num { background: rgba(255,107,53,0.2); color: var(--accent2); }
+  .p2 { border-color: rgba(255,107,53,0.3); }
+  .p2:hover { border-color: var(--accent2); }
+  .p2 .step-dot { background: var(--accent2); }
+  .p2 .tag { background: rgba(255,107,53,0.15); color: var(--accent2); }
+
+  /* P3 — green */
+  .p3 .phase-header { background: rgba(76,175,80,0.08); }
+  .p3 .phase-num { background: rgba(76,175,80,0.2); color: #4caf50; }
+  .p3 { border-color: rgba(76,175,80,0.3); }
+  .p3:hover { border-color: #4caf50; }
+  .p3 .step-dot { background: #4caf50; }
+  .p3 .tag { background: rgba(76,175,80,0.15); color: #4caf50; }
+
+  /* P4 — purple */
+  .p4 .phase-header { background: rgba(199,125,255,0.08); }
+  .p4 .phase-num { background: rgba(199,125,255,0.2); color: var(--accent4); }
+  .p4 { border-color: rgba(199,125,255,0.3); }
+  .p4:hover { border-color: var(--accent4); }
+  .p4 .step-dot { background: var(--accent4); }
+  .p4 .tag { background: rgba(199,125,255,0.15); color: var(--accent4); }
+
+  /* DEEP DIVE SECTIONS */
+  .section { margin-bottom: 40px; }
+  .section-title {
+    font-family: 'Syne', sans-serif; font-size: 16px; font-weight: 800;
+    margin-bottom: 16px; display: flex; align-items: center; gap: 10px;
+    color: var(--accent);
+  }
+  .section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media(max-width: 700px) { .grid2 { grid-template-columns: 1fr; } }
+
+  .box {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 18px 20px;
+  }
+  .box h4 { font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700; margin-bottom: 10px; }
+  .box ul { list-style: none; }
+  .box li { font-size: 11px; color: #94a3b8; padding: 4px 0; border-bottom: 1px solid #1a1f2e; line-height: 1.6; }
+  .box li:last-child { border-bottom: none; }
+  .box li span { color: var(--text); }
+
+  .code {
+    background: #0d1117; border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px 16px;
+    font-size: 11px; line-height: 1.8; color: #94a3b8;
+    overflow-x: auto;
+  }
+  .code .c { color: #30363d; }
+  .code .k { color: var(--accent); }
+  .code .s { color: var(--accent3); }
+  .code .v { color: #ff9800; }
+  .code .fn { color: var(--accent4); }
+
+  /* WINDOWS/LINUX comparison */
+  .vm-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+  @media(max-width:700px) { .vm-row { grid-template-columns: 1fr; } }
+
+  .vm-box {
+    border-radius: 12px; padding: 20px;
+    border: 1px solid;
+  }
+  .vm-win { background: var(--win); border-color: var(--win-border); }
+  .vm-linux { background: var(--linux); border-color: var(--linux-border); }
+  .vm-box h3 { font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 800; margin-bottom: 12px; }
+  .vm-win h3 { color: #64b5f6; }
+  .vm-linux h3 { color: #81c784; }
+
+  /* ARGUMENT CALLOUT */
+  .argument {
+    background: rgba(0,229,255,0.05); border: 1px solid rgba(0,229,255,0.2);
+    border-left: 3px solid var(--accent);
+    border-radius: 0 10px 10px 0; padding: 16px 20px; margin: 16px 0;
+  }
+  .argument .arg-title { font-size: 11px; letter-spacing: 2px; color: var(--accent); margin-bottom: 8px; }
+  .argument p { font-size: 12px; color: #94a3b8; line-height: 1.8; }
+
+  .warn {
+    background: rgba(255,107,53,0.06); border: 1px solid rgba(255,107,53,0.25);
+    border-left: 3px solid var(--accent2);
+    border-radius: 0 10px 10px 0; padding: 14px 18px; margin: 12px 0;
+    font-size: 12px; color: #94a3b8; line-height: 1.7;
+  }
+  .warn strong { color: var(--accent2); }
+
+  .success {
+    background: rgba(168,255,62,0.05); border: 1px solid rgba(168,255,62,0.2);
+    border-left: 3px solid var(--accent3);
+    border-radius: 0 10px 10px 0; padding: 14px 18px; margin: 12px 0;
+    font-size: 12px; color: #94a3b8; line-height: 1.7;
+  }
+  .success strong { color: var(--accent3); }
+
+  /* PORT TABLE */
+  table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  th { background: #111827; color: var(--muted); text-align: left; padding: 8px 12px; letter-spacing: 1px; font-size: 10px; }
+  td { padding: 8px 12px; border-bottom: 1px solid var(--border); color: #94a3b8; }
+  td:first-child { color: var(--text); }
+
+  .badge { display:inline-block; padding:2px 7px; border-radius:4px; font-size:9px; font-weight:700; letter-spacing:0.5px; }
+  .b-kafka { background:rgba(255,107,53,0.2); color:var(--accent2); }
+  .b-api { background:rgba(0,229,255,0.15); color:var(--accent); }
+  .b-mongo { background:rgba(168,255,62,0.15); color:var(--accent3); }
+  .b-s3 { background:rgba(255,152,0,0.15); color:#ff9800; }
+
+  .flow-arrow { text-align:center; color: var(--muted); font-size: 20px; margin: 8px 0; }
+
+  footer { text-align:center; margin-top: 60px; padding: 20px; color: var(--muted); font-size: 11px; border-top: 1px solid var(--border); }
+</style>
+</head>
+<body>
+<div class="noise"></div>
+<div class="wrap">
+
+  <header>
+    <div class="label">OT Industrial Data Engineering</div>
+    <h1>Robust Custom Pipeline<br>DB → Windows → Linux → S3</h1>
+    <p>4-Phase production pipeline: OT sources → Windows VM ingestion → Linux metadata buffer → AWS S3 Parquet lake. Zero data loss. Fault-tolerant. Kafka-bridged.</p>
+  </header>
+
+  <!-- SINGLE LINE PIPELINE -->
+  <div class="pipeline-line">
+    <div class="pl-node">
+      <div class="icon" style="background:rgba(255,152,0,0.1);border-color:#ff9800;">🏭</div>
+      <div class="lbl">OT SOURCES</div>
+      <div class="sub">4 types</div>
+    </div>
+    <div class="pl-arrow"><span class="proto">ODBC/HTTP/MQTT/JDBC</span></div>
+    <div class="pl-node">
+      <div class="icon" style="background:rgba(33,150,243,0.1);border-color:#2196f3;">🪟</div>
+      <div class="lbl">WINDOWS VM</div>
+      <div class="sub">Queue + Extract</div>
+    </div>
+    <div class="pl-arrow"><span class="proto">Kafka / SCP / SFTP</span></div>
+    <div class="pl-node">
+      <div class="icon" style="background:rgba(76,175,80,0.1);border-color:#4caf50;">🐧</div>
+      <div class="lbl">LINUX VM</div>
+      <div class="sub">Meta + Buffer</div>
+    </div>
+    <div class="pl-arrow"><span class="proto">MongoDB / DragonFly</span></div>
+    <div class="pl-node">
+      <div class="icon" style="background:rgba(199,125,255,0.1);border-color:#c77dff;">⚙️</div>
+      <div class="lbl">METADATA MGR</div>
+      <div class="sub">Linux (DragonflyDB)</div>
+    </div>
+    <div class="pl-arrow"><span class="proto">Kafka → Parquet</span></div>
+    <div class="pl-node">
+      <div class="icon" style="background:rgba(255,152,0,0.1);border-color:#ff9800;">🪣</div>
+      <div class="lbl">AWS S3</div>
+      <div class="sub">Parquet Lake</div>
+    </div>
+  </div>
+
+  <!-- PHASES -->
+  <div class="section-title">📋 4-Phase Breakdown</div>
+  <div class="phases">
+
+    <div class="phase p1">
+      <div class="phase-header">
+        <div class="phase-num">1</div>
+        <div>
+          <div class="phase-title">OT Sources → Windows VM</div>
+          <div class="phase-sub">DB connectivity via old methods + queue</div>
+        </div>
+      </div>
+      <div class="phase-body">
+        <div class="step"><div class="step-dot"></div><div><strong>4 Data Sources</strong>API (REST/HTTP), HTTP Endpoints, OT Ingestion (MQTT/OPC-UA), Database (SQL/Oracle/MySQL)</div></div>
+        <div class="step"><div class="step-dot"></div><div><strong>Legacy Windows Connectivity</strong>ODBC DSN for MES/MIS SQL Server (port 1433), JDBC Bridge for Oracle/MySQL, pyodbc + jaydebeapi on Windows VM</div></div>
+        <div class="step"><div class="step-dot"></div><div><strong>Queue Buffer ✅ YOUR IDEA IS CORRECT</strong>In-memory queue (Python Queue / Redis List) on Windows VM buffers bursts before writing to Linux. Prevents data loss on network lag.</div></div>
+        <div class="step"><div class="step-dot"></div><div><strong>Incremental Extraction</strong>Track last_id / timestamp per table in DragonflyDB. Only pull new rows each cycle.</div></div>
+        <span class="tag">ODBC</span> <span class="tag">JDBC</span> <span class="tag">pyodbc</span> <span class="tag">Queue</span>
+      </div>
+    </div>
+
+    <div class="phase p2">
+      <div class="phase-header">
+        <div class="phase-num">2</div>
+        <div>
+          <div class="phase-title">Windows → Linux Transfer</div>
+          <div class="phase-sub">Kafka bridge or SCP/SFTP — congestion safe</div>
+        </div>
+      </div>
+      <div class="phase-body">
+        <div class="step"><div class="step-dot"></div><div><strong>Method 1 — Kafka (Recommended)</strong>Kafka Producer on Windows → Kafka Broker on Linux. Partitioned topics per source. Consumer on Linux reads and writes to MongoDB/DragonflyDB.</div></div>
+        <div class="step"><div class="step-dot"></div><div><strong>Method 2 — SCP/SFTP</strong>Windows writes Parquet batch → SCP push to Linux. Simpler, no broker dependency. Good for low-frequency tables.</div></div>
+        <div class="step"><div class="step-dot"></div><div><strong>Congestion Handling</strong>Kafka consumer group lag monitoring. If lag &gt; threshold → pause producer, drain queue first. No data loss, just delayed delivery.</div></div>
+        <div class="step"><div class="step-dot"></div><div><strong>Retry + Ack</strong>Kafka offset commit only on successful write. Failed messages re-queued automatically.</div></div>
+        <span class="tag">Kafka</span> <span class="tag">SCP</span> <span class="tag">Retry</span> <span class="tag">ACK</span>
+      </div>
+    </div>
+
+    <div class="phase p3">
+      <div class="phase-header">
+        <div class="phase-num">3</div>
+        <div>
+          <div class="phase-title">Linux Setup — Storage Buffer</div>
+          <div class="phase-sub">MongoDB + DragonflyDB + Hadoop-like structure</div>
+        </div>
+      </div>
+      <div class="phase-body">
+        <div class="step"><div class="step-dot"></div><div><strong>DragonflyDB (Redis-compatible)</strong>Stores offsets, frequencies, table configs. Ultra-fast in-memory. 10x faster than Redis. Main metadata engine.</div></div>
+        <div class="step"><div class="step-dot"></div><div><strong>MongoDB</strong>Stores raw JSON documents from OT sources. Schema-flexible. Good for API/HTTP payloads with varied structure.</div></div>
+        <div class="step"><div class="step-dot"></div><div><strong>Local Parquet Buffer</strong>/data/buffer/year/month/day/source/ structure (Hadoop-style). Parquet files staged here before S3 push.</div></div>
+        <div class="step"><div class="step-dot"></div><div><strong>Kafka Broker here too</strong>Linux hosts Kafka broker. Windows is producer, Linux consumer writes to MongoDB + buffer.</div></div>
+        <span class="tag">DragonflyDB</span> <span class="tag">MongoDB</span> <span class="tag">Parquet</span> <span class="tag">Docker</span>
+      </div>
+    </div>
+
+    <div class="phase p4">
+      <div class="phase-header">
+        <div class="phase-num">4</div>
+        <div>
+          <div class="phase-title">Metadata Mgmt → S3 (Parquet)</div>
+          <div class="phase-sub">Linux pushes enriched Parquet to S3 via Kafka/boto3</div>
+        </div>
+      </div>
+      <div class="phase-body">
+        <div class="step"><div class="step-dot"></div><div><strong>Metadata Enrichment</strong>Before S3 push: tag each record with source_id, plant_id, ingestion_ts, table_name, schema_version from DragonflyDB config.</div></div>
+        <div class="step"><div class="step-dot"></div><div><strong>Parquet Conversion</strong>pandas + pyarrow converts MongoDB docs or raw rows to columnar Parquet. Compressed with Snappy.</div></div>
+        <div class="step"><div class="step-dot"></div><div><strong>S3 Push via boto3</strong>boto3 multipart upload to s3://bucket/ot-datalake/raw/source/table/year/month/day/batch.parquet</div></div>
+        <div class="step"><div class="step-dot"></div><div><strong>Kafka → S3 Stream (optional)</strong>kafka-python consumer on Linux reads topic → writes Parquet → uploads S3. Fully event-driven.</div></div>
+        <span class="tag">boto3</span> <span class="tag">Parquet</span> <span class="tag">Snappy</span> <span class="tag">Metadata</span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- DEEP DIVE: OLD METHOD (ODBC/JDBC) -->
+  <div class="section">
+    <div class="section-title">🔌 Phase 1 Deep Dive — Old Method: Windows ↔ DB Connectivity</div>
+    <div class="vm-row">
+      <div class="vm-box vm-win">
+        <h3>🪟 ODBC — SQL Server / MES / MIS</h3>
+        <div class="code">
+<span class="c"># Install: pip install pyodbc</span><br>
+<span class="k">import</span> pyodbc<br><br>
+conn = pyodbc.<span class="fn">connect</span>(<br>
+&nbsp;&nbsp;<span class="s">"DRIVER={ODBC Driver 17 for SQL Server};"</span><br>
+&nbsp;&nbsp;<span class="s">"SERVER=192.168.1.50,1433;"</span><br>
+&nbsp;&nbsp;<span class="s">"DATABASE=MES_DB;"</span><br>
+&nbsp;&nbsp;<span class="s">"UID=sa;PWD=***"</span><br>
+)<br>
+cursor = conn.<span class="fn">cursor</span>()<br>
+cursor.<span class="fn">execute</span>(<span class="s">"SELECT * FROM Production_Log WHERE id > ?"</span>, last_offset)
+        </div>
+        <div style="margin-top:10px;font-size:11px;color:#64748b;">ODBC DSN registered in Windows — talks TCP port 1433. Legacy but rock-solid for SQL Server.</div>
+      </div>
+      <div class="vm-box vm-win">
+        <h3>🪟 JDBC Bridge — Oracle / MySQL</h3>
+        <div class="code">
+<span class="c"># Install: pip install jaydebeapi jpype1</span><br>
+<span class="k">import</span> jaydebeapi<br><br>
+conn = jaydebeapi.<span class="fn">connect</span>(<br>
+&nbsp;&nbsp;<span class="s">"oracle.jdbc.OracleDriver"</span>,<br>
+&nbsp;&nbsp;<span class="s">"jdbc:oracle:thin:@192.168.1.51:1521:ORCL"</span>,<br>
+&nbsp;&nbsp;[<span class="s">"user"</span>, <span class="s">"pass"</span>],<br>
+&nbsp;&nbsp;<span class="s">"ojdbc8.jar"</span><br>
+)
+        </div>
+        <div style="margin-top:10px;font-size:11px;color:#64748b;">JDBC via Java bridge. Requires JDK on Windows VM. Connects Oracle/MySQL where ODBC driver unavailable.</div>
+      </div>
+    </div>
+
+    <div class="argument">
+      <div class="arg-title">⚡ ARGUMENT — WHY QUEUE BUFFER ON WINDOWS IS ESSENTIAL</div>
+      <p>OT data sources (PLC, MES, APIs) can burst 50,000+ rows/minute during production runs. Without a queue, a slow network or Linux service restart would cause direct write failures = data loss. <strong>A Python Queue (or Redis List) on Windows acts as a shock absorber.</strong> The extractors push at OT speed. The sender drains the queue at network speed. Both sides operate independently. This decoupling is the reason large industrial systems use message queues — same principle as Kafka itself, just local.</p>
+    </div>
+  </div>
+
+  <!-- DEEP DIVE: WINDOWS → LINUX -->
+  <div class="section">
+    <div class="section-title">🔁 Phase 2 Deep Dive — Windows → Linux: Kafka vs SCP</div>
+
+    <div class="grid2">
+      <div class="box">
+        <h4 style="color:var(--accent2);">🔶 Method A — Kafka (Production Grade)</h4>
+        <ul>
+          <li><span>Kafka Broker</span> runs on Linux VM (Docker)</li>
+          <li><span>kafka-python Producer</span> on Windows sends JSON batches per topic (e.g. topic: MES_Production_Log)</li>
+          <li><span>Consumer</span> on Linux reads → writes MongoDB or Parquet buffer</li>
+          <li><span>Offset-based replay</span> — if Linux crashes, resume from last committed offset. ZERO data loss.</li>
+          <li><span>Partitions</span> = parallelism. 1 partition per source type. Scale horizontally.</li>
+          <li><span>Retention</span> set to 48hr. Any downstream failure → replay last 48hr.</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h4 style="color:var(--accent3);">🔷 Method B — SCP/SFTP (Simpler)</h4>
+        <ul>
+          <li>Windows writes Parquet batch to local /tmp/batch_001.parquet</li>
+          <li>SCP push to Linux: <code style="color:var(--accent3)">scp batch.parquet user@linux:/data/inbox/</code></li>
+          <li>Linux watcher (inotifywait) detects new file → processes it</li>
+          <li>Good for low-frequency tables (hourly/daily dumps)</li>
+          <li>No broker overhead. Simple SSH key auth.</li>
+          <li>Downside: no replay, no offset tracking. Manual retry needed.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="success">
+      <strong>✅ RECOMMENDATION:</strong> Use Kafka for all real-time / high-frequency OT data (PLC, API, MQTT). Use SCP for slow-moving database dumps (daily MIS reports). Kafka gives you replay, durability, and backpressure handling. SCP gives you simplicity for batch jobs.
+    </div>
+
+    <div style="margin-top:16px;">
+      <div class="section-title" style="font-size:13px;">Kafka Data Flow (Windows → Linux)</div>
+      <div class="code">
+<span class="c"># Windows VM — Kafka Producer</span><br>
+<span class="k">from</span> kafka <span class="k">import</span> KafkaProducer<br>
+<span class="k">import</span> json<br><br>
+producer = <span class="fn">KafkaProducer</span>(<br>
+&nbsp;&nbsp;bootstrap_servers=<span class="s">'192.168.1.100:9092'</span>,  <span class="c"># Linux VM IP</span><br>
+&nbsp;&nbsp;value_serializer=<span class="k">lambda</span> v: json.<span class="fn">dumps</span>(v).<span class="fn">encode</span>()<br>
+)<br><br>
+<span class="k">for</span> row <span class="k">in</span> extracted_rows:<br>
+&nbsp;&nbsp;producer.<span class="fn">send</span>(<span class="s">'MES_Production_Log'</span>, row)<br><br>
+producer.<span class="fn">flush</span>()  <span class="c"># ensures all msgs delivered before moving on</span>
+      </div>
+      <div class="code" style="margin-top:8px;">
+<span class="c"># Linux VM — Kafka Consumer → MongoDB</span><br>
+<span class="k">from</span> kafka <span class="k">import</span> KafkaConsumer<br>
+<span class="k">from</span> pymongo <span class="k">import</span> MongoClient<br><br>
+consumer = <span class="fn">KafkaConsumer</span>(<span class="s">'MES_Production_Log'</span>, bootstrap_servers=<span class="s">'localhost:9092'</span>, auto_offset_reset=<span class="s">'earliest'</span>)<br>
+db = <span class="fn">MongoClient</span>().<span class="fn">ot_data</span><br><br>
+<span class="k">for</span> msg <span class="k">in</span> consumer:<br>
+&nbsp;&nbsp;doc = json.<span class="fn">loads</span>(msg.value)<br>
+&nbsp;&nbsp;db.<span class="fn">mes_log</span>.<span class="fn">insert_one</span>(doc)  <span class="c"># buffered in MongoDB</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- PHASE 3: Linux Setup -->
+  <div class="section">
+    <div class="section-title">🐧 Phase 3 Deep Dive — Linux VM Setup</div>
+    <div class="vm-box vm-linux" style="margin-bottom:16px;">
+      <h3>Docker Compose — All Linux Services</h3>
+      <div class="code">
+<span class="c"># docker-compose.yml on Linux VM</span><br>
+services:<br>
+&nbsp;&nbsp;dragonfly:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;image: <span class="s">docker.dragonflydb.io/dragonflydb/dragonfly</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;ports: [<span class="s">"6379:6379"</span>]<br>
+&nbsp;&nbsp;&nbsp;&nbsp;volumes: [<span class="s">dragonfly_data:/data"</span>]<br><br>
+&nbsp;&nbsp;mongodb:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;image: <span class="s">mongo:7</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;ports: [<span class="s">"27017:27017"</span>]<br>
+&nbsp;&nbsp;&nbsp;&nbsp;volumes: [<span class="s">mongo_data:/data/db"</span>]<br><br>
+&nbsp;&nbsp;kafka:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;image: <span class="s">confluentinc/cp-kafka:7.6.0</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;ports: [<span class="s">"9092:9092"</span>]<br>
+&nbsp;&nbsp;&nbsp;&nbsp;environment:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;KAFKA_RETENTION_MS: <span class="v">"172800000"</span>  <span class="c"># 48hr retention</span>
+      </div>
+    </div>
+    <div class="warn">
+      <strong>DATA CONGESTION SOLUTION:</strong> If MongoDB write rate &lt; Kafka produce rate → consumer lag builds up. Solution: Monitor consumer group lag with <code>kafka-consumer-groups.sh --describe</code>. If lag &gt; 100K messages → scale MongoDB writes using bulk_write() (1000 docs/batch instead of 1). DragonflyDB handles metadata at 1M ops/sec — no bottleneck there.
+    </div>
+  </div>
+
+  <!-- PHASE 4: Metadata + S3 -->
+  <div class="section">
+    <div class="section-title">☁️ Phase 4 Deep Dive — Metadata Management + S3 Push</div>
+    <div class="grid2">
+      <div>
+        <div class="box" style="margin-bottom:12px;">
+          <h4 style="color:var(--accent4);">Metadata Schema (DragonflyDB)</h4>
+          <div class="code">
+<span class="c"># Each table has a config key</span><br>
+redis-cli SET <span class="s">"meta:MES.Production_Log"</span> <span class="s">'{</span><br>
+&nbsp;&nbsp;<span class="s">"source": "MES",</span><br>
+&nbsp;&nbsp;<span class="s">"plant_id": "PLANT_01",</span><br>
+&nbsp;&nbsp;<span class="s">"frequency_sec": 60,</span><br>
+&nbsp;&nbsp;<span class="s">"last_offset": 98432,</span><br>
+&nbsp;&nbsp;<span class="s">"schema_version": "v2",</span><br>
+&nbsp;&nbsp;<span class="s">"enabled": true</span><br>
+<span class="s">}'</span>
+          </div>
+        </div>
+        <div class="box">
+          <h4 style="color:#ff9800;">S3 Push (boto3)</h4>
+          <div class="code">
+df.<span class="fn">to_parquet</span>(<span class="s">"/data/buffer/batch.parquet"</span>, compression=<span class="s">"snappy"</span>)<br><br>
+s3.<span class="fn">upload_file</span>(<br>
+&nbsp;&nbsp;<span class="s">"/data/buffer/batch.parquet"</span>,<br>
+&nbsp;&nbsp;<span class="s">"your-bucket"</span>,<br>
+&nbsp;&nbsp;<span class="fn">f</span><span class="s">"ot-datalake/raw/{source}/{table}/{y}/{m}/{d}/batch.parquet"</span><br>
+)
+          </div>
+        </div>
+      </div>
+      <div class="box">
+        <h4>S3 Partition Structure</h4>
+        <div class="code" style="color:#64748b;">
+s3://bucket/<br>
+└── <span style="color:var(--accent)">ot-datalake/</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;└── <span style="color:var(--accent2)">raw/</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├── <span style="color:var(--accent3)">MES/</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;└── Production_Log/<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└── 2025/06/01/<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└── batch_001.parquet<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├── <span style="color:var(--accent3)">API/</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;└── REST_endpoint_1/<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├── <span style="color:var(--accent3)">OT_Ingestion/</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;└── MQTT_PLC_tags/<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└── <span style="color:var(--accent3)">HTTP/</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└── TTP_endpoint/
+        </div>
+        <div class="argument" style="margin-top:10px;">
+          <div class="arg-title">WHY PARQUET + SNAPPY</div>
+          <p>Columnar format = 10x compression vs JSON. Snappy = fast compress/decompress. AWS Athena/Glue reads Parquet natively. No transformation needed downstream. This is the industry standard for data lakes.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PORTS TABLE -->
+  <div class="section">
+    <div class="section-title">🔗 Network Ports & Connections</div>
+    <div class="box">
+      <table>
+        <tr><th>FROM</th><th>TO</th><th>PORT</th><th>PROTOCOL</th><th>PURPOSE</th></tr>
+        <tr><td>Factory DB (MES/MIS)</td><td>Windows VM</td><td>1433</td><td><span class="badge b-api">ODBC</span></td><td>SQL Server extraction</td></tr>
+        <tr><td>Oracle DB</td><td>Windows VM</td><td>1521</td><td><span class="badge b-api">JDBC</span></td><td>Oracle extraction</td></tr>
+        <tr><td>HTTP APIs</td><td>Windows VM</td><td>80/443</td><td><span class="badge b-api">HTTP</span></td><td>REST API polling</td></tr>
+        <tr><td>PLC / MQTT</td><td>Windows VM</td><td>1883</td><td><span class="badge b-kafka">MQTT</span></td><td>OT ingestion</td></tr>
+        <tr><td>Windows VM</td><td>Linux VM (Kafka)</td><td>9092</td><td><span class="badge b-kafka">Kafka</span></td><td>Data bridge</td></tr>
+        <tr><td>Windows VM</td><td>Linux VM (DragonflyDB)</td><td>6379</td><td><span class="badge b-mongo">Redis</span></td><td>Metadata read/write</td></tr>
+        <tr><td>Linux VM</td><td>MongoDB</td><td>27017</td><td><span class="badge b-mongo">MongoDB</span></td><td>Raw data buffer</td></tr>
+        <tr><td>Linux VM</td><td>AWS S3</td><td>443</td><td><span class="badge b-s3">HTTPS</span></td><td>Parquet upload</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="success">
+    <strong>✅ RELIABILITY CHECKLIST:</strong> (1) DragonflyDB offset tracking = no duplicate extraction. (2) Kafka 48hr retention = any downstream crash → replay without data loss. (3) MongoDB bulk_write = handles congestion without queue backup. (4) boto3 multipart upload with retry = S3 upload never silently fails. (5) Parquet + Snappy = immutable, compressed, queryable lake files.
+  </div>
+
+  <footer>OT Industrial Pipeline — Robust Architecture v2.0 · Windows VM ↔ Linux VM ↔ AWS S3 · Kafka-Bridged · Zero Data Loss</footer>
+</div>
+</body>
+</html>
